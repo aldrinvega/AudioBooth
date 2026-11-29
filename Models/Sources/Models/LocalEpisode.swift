@@ -32,13 +32,7 @@ public final class LocalEpisode {
   public var localCoverURL: URL? {
     guard let coverFile else { return nil }
 
-    guard
-      let appGroupURL = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: "group.me.jgrenier.audioBS"
-      )
-    else {
-      return nil
-    }
+    let appGroupURL = AppGroup.containerURL
 
     let fileURL = appGroupURL.appendingPathComponent(coverFile.relativePath)
     guard FileManager.default.fileExists(atPath: fileURL.path) else { return nil }

@@ -47,13 +47,7 @@ public final class LocalBook {
   public var ebookLocalPath: URL? {
     guard let ebookFile else { return nil }
 
-    guard
-      let appGroupURL = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: "group.me.jgrenier.audioBS"
-      )
-    else {
-      return nil
-    }
+    let appGroupURL = AppGroup.containerURL
 
     let fileURL = appGroupURL.appendingPathComponent(ebookFile.relativePath)
     guard FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
@@ -63,13 +57,7 @@ public final class LocalBook {
   public var localCoverURL: URL? {
     guard let coverFile else { return nil }
 
-    guard
-      let appGroupURL = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: "group.me.jgrenier.audioBS"
-      )
-    else {
-      return nil
-    }
+    let appGroupURL = AppGroup.containerURL
 
     let fileURL = appGroupURL.appendingPathComponent(coverFile.relativePath)
     guard FileManager.default.fileExists(atPath: fileURL.path) else { return nil }

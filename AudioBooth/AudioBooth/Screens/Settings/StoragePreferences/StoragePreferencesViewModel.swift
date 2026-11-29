@@ -78,11 +78,7 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
     if serverID == Audiobookshelf.shared.authentication.server?.id {
       DownloadManager.shared.deleteDownload(for: bookID)
     } else {
-      guard
-        let appGroupURL = FileManager.default.containerURL(
-          forSecurityApplicationGroupIdentifier: "group.me.jgrenier.audioBS"
-        )
-      else { return }
+      let appGroupURL = AppGroup.containerURL
 
       let serverDir = appGroupURL.appendingPathComponent(serverID)
       try? FileManager.default.removeItem(
@@ -137,13 +133,7 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
     audiobooksBytes: Int64, audiobooksCount: Int, ebooksBytes: Int64, ebooksCount: Int,
     podcastsBytes: Int64, podcastsCount: Int, databaseBytes: Int64
   ) {
-    guard
-      let appGroupURL = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: "group.me.jgrenier.audioBS"
-      )
-    else {
-      return (0, 0, 0, 0, 0, 0, 0)
-    }
+    let appGroupURL = AppGroup.containerURL
 
     var audiobooksBytes: Int64 = 0
     var audiobooksCount = 0
@@ -214,11 +204,7 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
 
   private func buildServerDownloads() -> [StoragePreferencesView.ServerDownloads] {
     let servers = Audiobookshelf.shared.authentication.servers
-    guard
-      let appGroupURL = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: "group.me.jgrenier.audioBS"
-      )
-    else { return [] }
+    let appGroupURL = AppGroup.containerURL
 
     let sortedServers = servers.values.sorted {
       ($0.alias ?? $0.baseURL.host() ?? $0.id) < ($1.alias ?? $1.baseURL.host() ?? $1.id)

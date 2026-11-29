@@ -99,14 +99,7 @@ public final class ModelContextProvider {
   }
 
   private func databaseURL(for serverID: String) -> URL {
-    let containerURL =
-      FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: "group.me.jgrenier.audioBS"
-      )
-      ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-
-    return
-      containerURL
+    AppGroup.containerURL
       .appending(path: serverID)
       .appending(path: "AudiobookshelfData.sqlite")
   }
