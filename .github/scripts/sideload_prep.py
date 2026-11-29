@@ -31,6 +31,27 @@ target["build-phases"] = [
     p for p in target["build-phases"]
     if not (isinstance(p, dict) and p.get("kind") == "copy" and p.get("name", "").startswith("Embed"))
 ]
+
+
+def drop_embed_memberships(node):
+    """Products copied by the removed phases name them ("AudioBooth/copy/Embed ...")."""
+    if isinstance(node, dict):
+        members = node.get("target-membership")
+        if isinstance(members, list):
+            kept = [m for m in members if not (isinstance(m, dict)
+                    and str(m.get("build-phase", "")).startswith("AudioBooth/copy/Embed"))]
+            if kept:
+                node["target-membership"] = kept
+            else:
+                del node["target-membership"]
+        for value in node.values():
+            drop_embed_memberships(value)
+    elif isinstance(node, list):
+        for value in node:
+            drop_embed_memberships(value)
+
+
+drop_embed_memberships(project)
 settings = target["build-settings"]
 for key in list(settings):
     if key.startswith("CODE_SIGN_ENTITLEMENTS"):
