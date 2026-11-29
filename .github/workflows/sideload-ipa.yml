@@ -26,8 +26,13 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version
 
+      - name: Check Xcode can read the project as committed
+        run: xcodebuild -list -project AudioBooth/AudioBooth.xcodeproj
+
       - name: Prepare the iPhone-only sideload project
-        run: python3 .github/scripts/sideload_prep.py "$GITHUB_WORKSPACE" "$ORG_IDENTIFIER"
+        run: |
+          python3 .github/scripts/sideload_prep.py "$GITHUB_WORKSPACE" "$ORG_IDENTIFIER"
+          xcodebuild -list -project AudioBooth/AudioBooth.xcodeproj
 
       - name: Cache Swift packages
         uses: actions/cache@v4
