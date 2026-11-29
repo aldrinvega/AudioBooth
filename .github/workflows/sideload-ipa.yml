@@ -1,0 +1,83 @@
+name: Sideload IPA
+
+# Unsigned iPhone-only build for installing with iloader (free Apple ID).
+# iloader re-signs it on install. No Watch app, widgets, CarPlay, NFC or iCloud.
+
+on:
+  push:
+    branches: [main, ebook-get]
+  workflow_dispatch:
+
+concurrency:
+  group: sideload-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      ORG_IDENTIFIER: com.aldrinvega
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Xcode 27.2 (needed for the JSON project format)
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
+
+      - name: Prepare the iPhone-only sideload project
+        run: python3 .github/scripts/sideload_prep.py "$GITHUB_WORKSPACE" "$ORG_IDENTIFIER"
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: build/SourcePackages
+          key: spm-${{ hashFiles('AudioBooth/AudioBooth.xcodeproj/project.xcproj', '**/Package.swift') }}
+          restore-keys: spm-
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project AudioBooth/AudioBooth.xcodeproj \
+            -scheme AudioBooth \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee build.log | grep -E "error:|warning: .*AppGroup|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Release-iphoneos/AudioBooth.app
+
+      - name: Package the .ipa
+        run: |
+          APP=build/Build/Products/Release-iphoneos/AudioBooth.app
+          rm -rf "$APP/Watch" "$APP/PlugIns"
+          # Ad-hoc sign with the free-account entitlements so iloader carries the app group over.
+          find "$APP/Frameworks" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) -exec codesign --force --sign - {} \; 2>/dev/null || true
+          codesign --force --sign - --entitlements sideload.entitlements "$APP"
+          codesign -d --entitlements - "$APP" || true
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          SHORT=$(git rev-parse --short HEAD)
+          (cd out && zip -qry "AudioBooth-$SHORT.ipa" Payload)
+          echo "IPA=out/AudioBooth-$SHORT.ipa" >> "$GITHUB_ENV"
+          ls -lh out/*.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AudioBooth-sideload-${{ github.sha }}
+          path: ${{ env.IPA }}
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.sha }}
+          path: build.log
