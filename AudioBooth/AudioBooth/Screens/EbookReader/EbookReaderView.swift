@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 struct EbookReaderView: View {
-  static let miniPlayerHeight: CGFloat = 48
+  static let miniPlayerHeight: CGFloat = 72
   static let miniPlayerSpacing: CGFloat = 8
   static let miniPlayerMaxBottomOffset: CGFloat = 28
 
@@ -54,6 +54,7 @@ struct EbookReaderView: View {
         }
       }
       .onAppear {
+        _ = EarmarkStyle.registerFonts
         UIApplication.shared.isIdleTimerDisabled = userPreferences.keepScreenAwakeInPlayer
         model.onAppear()
       }
@@ -85,45 +86,59 @@ struct EbookReaderView: View {
         readerView(viewController)
       }
     }
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbarBackground(.hidden, for: .navigationBar)
-    .toolbar { toolbarContent }
+    .toolbar(.hidden, for: .navigationBar)
   }
 
-  @ToolbarContentBuilder
-  private var toolbarContent: some ToolbarContent {
-    if model.cover?.isVisible != true {
-      ToolbarItem(placement: .topBarLeading) {
-        if showControls, !model.isLoading, model.error == nil, model.supportsSearch {
-          Button {
-            model.onSearchTapped()
-          } label: {
-            Label("Search", systemImage: "magnifyingglass")
-          }
-          .transition(.opacity)
-          .tint(.primary)
-        }
-      }
+  private var accent: SwiftUI.Color {
+    EarmarkStyle.accent(model.preferences.theme, colorScheme: colorScheme)
+  }
 
-      ToolbarItem(placement: .topBarTrailing) {
-        if showControls || model.isLoading {
-          Button {
-            dismiss()
-          } label: {
-            Label("Close", systemImage: "xmark")
-          }
-          .transition(.opacity)
-          .tint(.primary)
-        }
-      }
+  private var isChromeAllowed: Bool {
+    model.cover?.isVisible != true && model.error == nil && !showZoneEditor
+  }
 
-      ToolbarItem(placement: .bottomBar) {
-        if !model.isLoading, model.error == nil, showControls {
-          EbookReaderControlBar(model: model) { showSettings = true }
-            .tint(.primary)
-        } else {
-          toolbarMiniPlayer
+  /// Earmark's glass bar: shown with the controls (tap the page), and while the book opens.
+  @ViewBuilder
+  private var earmarkTopBar: some View {
+    if isChromeAllowed, showControls || model.isLoading {
+      EarmarkTopBar(
+        model: model,
+        accent: accent,
+        onClose: { dismiss() },
+        onSettings: {
+          model.onSettingsTapped()
+          showSettings = true
         }
+      )
+      .padding(.top, 8)
+      .transition(.move(edge: .top).combined(with: .opacity))
+    }
+  }
+
+  /// Earmark's bottom pill: the player when the book has audio playing, otherwise (with the
+  /// controls) where you are in the book.
+  @ViewBuilder
+  private var earmarkBottomPill: some View {
+    if isChromeAllowed, !model.isLoading {
+      if model.preferences.showMiniPlayer, let player = playerManager.current {
+        EbookMiniPlayer(
+          player: player,
+          scrubBarFrame: $scrubBarFrame,
+          accent: accent,
+          onAccent: EarmarkStyle.onAccent(model.preferences.theme, colorScheme: colorScheme),
+          onTap: model.onMiniPlayerTapped
+        )
+        .earmarkGlass(in: Capsule())
+        .frame(maxWidth: 500)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .id(player.id)
+      } else if showControls {
+        EarmarkProgressPill(model: model, accent: accent)
+          .frame(maxWidth: 500)
+          .padding(.horizontal, 16)
+          .padding(.bottom, 8)
+          .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
   }
@@ -138,7 +153,7 @@ struct EbookReaderView: View {
       .overlay(alignment: .top) {
         if let readAlong = model.readAlong, let message = readAlongStatusMessage(readAlong.status) {
           ReadAlongStatusPill(message: message, status: readAlong.status)
-            .padding(.top, 8)
+            .padding(.top, showControls ? 72 : 8)
             .transition(.move(edge: .top).combined(with: .opacity))
         } else if let message = model.catchUpMessage {
           PositionSyncBanner(
@@ -146,7 +161,7 @@ struct EbookReaderView: View {
             onCatchUp: model.onCatchUpTapped,
             onDismiss: model.onCatchUpDismissed
           )
-          .padding(.top, 8)
+          .padding(.top, showControls ? 72 : 8)
           .transition(.move(edge: .top).combined(with: .opacity))
         } else if let chapterProgress = model.chapterProgress, model.preferences.showProgressHeader,
           !showControls, !model.isLoading
@@ -166,7 +181,10 @@ struct EbookReaderView: View {
             .transition(.opacity)
         }
       }
+      .overlay(alignment: .top) { earmarkTopBar }
+      .overlay(alignment: .bottom) { earmarkBottomPill }
       .animation(.easeInOut(duration: 0.2), value: showControls)
+      .animation(.easeInOut(duration: 0.2), value: model.isLoading)
       .animation(.easeInOut(duration: 0.25), value: model.catchUpMessage)
       .animation(.easeInOut(duration: 0.25), value: model.readAlong?.status)
       .overlay {
@@ -198,7 +216,7 @@ struct EbookReaderView: View {
       }
       .sheet(isPresented: isChaptersPresented) {
         if let chapters = model.chapters {
-          EbookChapterPickerSheet(model: chapters)
+          EbookChapterPickerSheet(model: chapters, onSearch: searchFromChapters)
         }
       }
       .sheet(item: $model.search) { searchModel in
@@ -228,19 +246,6 @@ struct EbookReaderView: View {
   }
 
   @ViewBuilder
-  private var toolbarMiniPlayer: some View {
-    if #available(iOS 26.0, *) {
-      if model.preferences.showMiniPlayer, !showZoneEditor, !model.isLoading, model.error == nil,
-        let player = playerManager.current
-      {
-        EbookMiniPlayer(player: player, scrubBarFrame: $scrubBarFrame, onTap: model.onMiniPlayerTapped)
-          .frame(width: min(max(readerWidth - 32, 0), 500))
-          .id(player.id)
-      }
-    }
-  }
-
-  @ViewBuilder
   private var scrubBubble: some View {
     if !model.isPlayerPresented, let progress = playerManager.current?.playbackProgress, progress.isDragging {
       GeometryReader { geometry in
@@ -250,6 +255,17 @@ struct EbookReaderView: View {
           .position(x: scrubBarFrame.midX - origin.x, y: scrubBarFrame.midY - origin.y - 12)
       }
       .ignoresSafeArea()
+    }
+  }
+
+  /// Search lives at the top of the chapters sheet; it opens once that sheet has gone.
+  private var searchFromChapters: (() -> Void)? {
+    guard model.supportsSearch else { return nil }
+    return { [model] in
+      Task {
+        try? await Task.sleep(for: .milliseconds(450))
+        model.onSearchTapped()
+      }
     }
   }
 
@@ -474,6 +490,7 @@ extension EbookReaderView {
 
     var isLoading: Bool
     var error: String?
+    var bookTitle: String?
     var readerViewController: UIViewController?
     var progress: Double
     var page: (current: Int, total: Int)?

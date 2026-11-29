@@ -236,11 +236,15 @@ extension EbookReaderViewModel {
     pendingReadAlongDecorations = [
       sentence.flatMap { sentence in
         preferences.readAlongHighlightsSentence
-          ? Decoration(id: Self.sentenceDecorationID, locator: sentence, style: .highlight(tint: .systemYellow))
+          ? Decoration(
+            id: Self.sentenceDecorationID,
+            locator: sentence,
+            style: .highlight(tint: EarmarkStyle.sentenceHighlight)
+          )
           : nil
       },
       word.map {
-        Decoration(id: Self.wordDecorationID, locator: $0, style: .underline(tint: .tintColor))
+        Decoration(id: Self.wordDecorationID, locator: $0, style: .underline(tint: EarmarkStyle.sentenceHighlight))
       },
     ].compactMap { $0 }
 

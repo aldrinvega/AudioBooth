@@ -1,9 +1,13 @@
 import Combine
 import SwiftUI
 
+/// Earmark's player pill: cover, elapsed / total and speed over a thin progress bar, then
+/// skip back, play/pause (the theme's accent) and skip forward. Long-press and drag to scrub.
 struct EbookMiniPlayer: View {
   @ObservedObject var player: BookPlayer.Model
   @Binding var scrubBarFrame: CGRect
+  var accent: Color = .accentColor
+  var onAccent: Color = .white
   let onTap: () -> Void
 
   @ObservedObject private var preferences = UserPreferences.shared
@@ -20,15 +24,18 @@ struct EbookMiniPlayer: View {
         scrubber
       } else {
         Cover(url: player.coverURL)
+          .frame(width: 46, height: 46)
+          .clipShape(Circle())
 
         info
 
         controls
       }
     }
-    .frame(height: 36)
-    .padding(.horizontal, 12)
-    .padding(.vertical, 6)
+    .frame(height: 48)
+    .padding(.leading, 10)
+    .padding(.trailing, 8)
+    .padding(.vertical, 10)
     .contentShape(.rect)
     .onGeometryChange(for: CGFloat.self) {
       $0.size.width
@@ -44,21 +51,35 @@ struct EbookMiniPlayer: View {
   }
 
   private var info: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text(player.title)
-        .font(.footnote)
-        .fontWeight(.medium)
-        .foregroundStyle(.primary)
-        .lineLimit(1)
+    VStack(alignment: .leading, spacing: 7) {
+      HStack(spacing: 0) {
+        Text(verbatim: formatTime(progress.current))
+          .fontWeight(.semibold)
+        Text(verbatim: " / \(formatTime(progress.current + progress.remaining)) · \(speedText)")
+          .foregroundStyle(.secondary)
+      }
+      .font(.footnote)
+      .monospacedDigit()
+      .lineLimit(1)
+      .minimumScaleFactor(0.8)
+      .accessibilityLabel(progress.totalTimeRemaining.accessibilityTimeRemaining)
 
-      Text(progress.totalTimeRemaining.formattedTimeRemaining)
-        .font(.caption)
-        .fontWeight(.medium)
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-        .accessibilityLabel(progress.totalTimeRemaining.accessibilityTimeRemaining)
+      Capsule()
+        .fill(.primary.opacity(0.12))
+        .overlay(alignment: .leading) {
+          GeometryReader { proxy in
+            Capsule()
+              .fill(accent)
+              .frame(width: max(4, proxy.size.width * min(max(progress.progress, 0), 1)))
+          }
+        }
+        .frame(height: 4)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private var speedText: String {
+    "\(player.speed.value.formatted(.number.precision(.fractionLength(0...2))))×"
   }
 
   private var scrubber: some View {
@@ -110,8 +131,8 @@ struct EbookMiniPlayer: View {
       .accessibilityLabel("Skip backward \(Int(preferences.skipBackwardInterval)) seconds")
 
       playButton
-        .frame(width: 32, height: 32)
-        .padding(.horizontal, 4)
+        .frame(width: 46, height: 46)
+        .padding(.horizontal, 2)
 
       controlButton(systemImage: "goforward.\(Int(preferences.skipForwardInterval))") {
         Haptics.impact(.light)
@@ -130,17 +151,17 @@ struct EbookMiniPlayer: View {
     } label: {
       ZStack {
         Circle()
-          .fill(Color.accentColor)
+          .fill(accent)
           .aspectRatio(1, contentMode: .fit)
 
         if player.isLoading {
           ProgressView()
-            .progressViewStyle(CircularProgressViewStyle(tint: .white))
+            .progressViewStyle(CircularProgressViewStyle(tint: onAccent))
             .scaleEffect(0.7)
         } else {
           Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-            .font(.system(size: 14))
-            .foregroundColor(.white)
+            .font(.system(size: 18))
+            .foregroundColor(onAccent)
         }
       }
     }
@@ -151,8 +172,8 @@ struct EbookMiniPlayer: View {
   private func controlButton(systemImage: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: systemImage)
-        .font(.system(size: 18))
-        .frame(width: 36, height: 36)
+        .font(.system(size: 20))
+        .frame(width: 44, height: 44)
     }
   }
 

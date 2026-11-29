@@ -351,6 +351,7 @@ final class EbookReaderViewModel: EbookReaderView.Model {
       NarrationProgressSync.openReaderBookID = bookID
 
       self.publication = publication
+      self.bookTitle = publication.metadata.title
       self.supportsSettings = publication.conforms(to: .epub)
       self.supportsSearch = publication.isSearchable
       self.publicationIndex = PublicationIndex(
@@ -438,7 +439,8 @@ final class EbookReaderViewModel: EbookReaderView.Model {
             .compact: (top: 40, bottom: 0),
             .regular: (top: 40, bottom: 0),
           ],
-          decorationTemplates: HTMLDecorationTemplate.defaultTemplates(experimentalPositioning: true)
+          decorationTemplates: HTMLDecorationTemplate.defaultTemplates(experimentalPositioning: true),
+          fontFamilyDeclarations: EarmarkStyle.fontFamilyDeclarations
         )
       )
       navigator.delegate = self
@@ -513,7 +515,7 @@ final class EbookReaderViewModel: EbookReaderView.Model {
   }
 
   private func updateMiniPlayerInset(hasPlayer: Bool = PlayerManager.shared.current != nil) {
-    guard #available(iOS 26.0, *) else { return }
+    // Earmark's player pill floats over the page on every iOS version, so the text keeps clear of it.
     let isVisible = hasPlayer && preferences.showMiniPlayer
     let bottom = isVisible ? EbookReaderView.miniPlayerHeight : 0
     guard let readerViewController, readerViewController.additionalSafeAreaInsets.bottom != bottom else { return }

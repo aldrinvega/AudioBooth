@@ -5,11 +5,27 @@ import SwiftUI
 struct EbookChapterPickerSheet: View {
   @Environment(\.appTheme) var theme
   @ObservedObject var model: Model
+  /// Earmark keeps search here, at the top of the chapters sheet, instead of in the reader's bar.
+  var onSearch: (() -> Void)? = nil
 
   var body: some View {
     NavigationStack {
       ScrollViewReader { proxy in
         List {
+          if let onSearch {
+            Button {
+              model.isPresented = false
+              onSearch()
+            } label: {
+              Label("Search in Book", systemImage: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .listRowBackground(theme.colors.background.card)
+          }
+
           ForEach(model.displayedChapters, id: \.chapter.id) { originalIndex, chapter in
             let isCurrent = model.displayedCurrentIndex == originalIndex
             Button(action: {

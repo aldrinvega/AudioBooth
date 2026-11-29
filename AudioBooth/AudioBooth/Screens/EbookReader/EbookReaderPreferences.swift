@@ -1,4 +1,5 @@
 import Combine
+import CoreText
 import Foundation
 import ReadiumNavigator
 import ReadiumShared
@@ -63,7 +64,7 @@ class EbookReaderPreferences: ObservableObject {
   @AppStorage("ebookReader.fontSize") var fontSize: Double = 1.0
   @AppStorage("ebookReader.fontWeight") var fontWeight: Double = 1.0
   @AppStorage("ebookReader.textNormalization") var textNormalization: Bool = false
-  @AppStorage("ebookReader.fontFamily") var fontFamily: FontFamily = .system
+  @AppStorage("ebookReader.fontFamily") var fontFamily: FontFamily = .newsreader
   @AppStorage("ebookReader.theme") var theme: Theme = .auto
   @AppStorage("ebookReader.customBackgroundColor") var customBackgroundColor: SwiftUI.Color = SwiftUI.Color(
     red: 0.23,
@@ -118,6 +119,7 @@ class EbookReaderPreferences: ObservableObject {
 
   enum FontFamily: String, CaseIterable, Identifiable {
     case system = "Original"
+    case newsreader = "Newsreader"
     case sansSerif = "Sans Serif"
     case iowanOldStyle = "Iowan Old Style"
     case palatino = "Palatino"
@@ -133,7 +135,7 @@ class EbookReaderPreferences: ObservableObject {
     var id: String { rawValue }
 
     static let groups: [[FontFamily]] = [
-      [.system, .sansSerif],
+      [.newsreader, .system, .sansSerif],
       [.iaWriterDuospace, .accessibleDfA, .openDyslexic],
       [.iowanOldStyle, .palatino, .athelas, .georgia, .seravek, .helveticaNeue, .arial],
     ]
@@ -141,6 +143,7 @@ class EbookReaderPreferences: ObservableObject {
     var readiumFontFamily: ReadiumNavigator.FontFamily? {
       switch self {
       case .system: return nil
+      case .newsreader: return .newsreader
       case .sansSerif: return .sansSerif
       case .iowanOldStyle: return .iowanOldStyle
       case .palatino: return .palatino
@@ -156,12 +159,12 @@ class EbookReaderPreferences: ObservableObject {
     }
   }
 
+  /// Earmark's reading themes. Auto follows the system: Paper by day, Night by night.
   enum Theme: String, CaseIterable, Identifiable {
     case auto = "Auto"
-    case light = "Light"
-    case dark = "Dark"
+    case paper = "Paper"
     case sepia = "Sepia"
-    case gray = "Gray"
+    case night = "Night"
     case custom = "Custom"
 
     var id: String { rawValue }
@@ -234,16 +237,14 @@ extension EbookReaderPreferences {
     prefs.fontWeight = fontWeight
     prefs.textNormalization = textNormalization
     prefs.fontFamily = fontFamily.readiumFontFamily
-    prefs.theme = theme.toReadiumTheme(colorScheme: preferredColorScheme ?? colorScheme)
-    switch theme {
-    case .gray:
-      prefs.backgroundColor = ReadiumNavigator.Color(rawValue: 0x323336)
-      prefs.textColor = ReadiumNavigator.Color(rawValue: 0xD8D8D8)
-    case .custom:
+    let scheme = preferredColorScheme ?? colorScheme
+    prefs.theme = theme.toReadiumTheme(colorScheme: scheme)
+    if let palette = theme.earmarkPalette(colorScheme: scheme) {
+      prefs.backgroundColor = ReadiumNavigator.Color(rawValue: palette.background)
+      prefs.textColor = ReadiumNavigator.Color(rawValue: palette.text)
+    } else {
       prefs.backgroundColor = ReadiumNavigator.Color(uiColor: UIColor(customBackgroundColor))
       prefs.textColor = ReadiumNavigator.Color(uiColor: UIColor(customTextColor))
-    default:
-      break
     }
     prefs.pageMargins = pageMargins.value
     prefs.scroll = scroll
@@ -282,17 +283,86 @@ extension EbookReaderPreferences.Theme {
   var colorScheme: ColorScheme? {
     switch self {
     case .auto, .custom: return nil
-    case .light, .sepia: return .light
-    case .dark, .gray: return .dark
+    case .paper, .sepia: return .light
+    case .night: return .dark
     }
   }
 
   func toReadiumTheme(colorScheme: ColorScheme) -> ReadiumNavigator.Theme {
     switch self {
     case .auto, .custom: return colorScheme == .dark ? .dark : .light
-    case .light: return .light
-    case .dark, .gray: return .dark
+    case .paper: return .light
+    case .night: return .dark
     case .sepia: return .sepia
     }
   }
+
+  /// The theme Auto stands for right now.
+  func resolved(colorScheme: ColorScheme) -> Self {
+    guard self == .auto else { return self }
+    return colorScheme == .dark ? .night : .paper
+  }
+
+  /// Earmark's page and text colours (nil for Custom, which uses the person's own).
+  func earmarkPalette(colorScheme: ColorScheme) -> (background: Int, text: Int)? {
+    switch resolved(colorScheme: colorScheme) {
+    case .paper: return (0xFBF8F2, 0x24201C)
+    case .sepia: return (0xF3E7D3, 0x3A2E22)
+    case .night: return (0x121014, 0xE8E2DA)
+    case .auto, .custom: return nil
+    }
+  }
+}
+
+/// Earmark's accents for the Reader's controls and read-along highlight.
+enum EarmarkStyle {
+  static func accent(_ theme: EbookReaderPreferences.Theme, colorScheme: ColorScheme) -> SwiftUI.Color {
+    switch theme.resolved(colorScheme: colorScheme) {
+    case .sepia: SwiftUI.Color(red: 0x7A / 255, green: 0x3B / 255, blue: 0x22 / 255)
+    case .night: SwiftUI.Color(red: 0xE8 / 255, green: 0xC7 / 255, blue: 0x7A / 255)
+    case .custom where colorScheme == .dark: SwiftUI.Color(red: 0xE8 / 255, green: 0xC7 / 255, blue: 0x7A / 255)
+    default: SwiftUI.Color(red: 0x6B / 255, green: 0x2F / 255, blue: 0x57 / 255)
+    }
+  }
+
+  static func onAccent(_ theme: EbookReaderPreferences.Theme, colorScheme: ColorScheme) -> SwiftUI.Color {
+    let isNight = theme.resolved(colorScheme: colorScheme) == .night || (theme == .custom && colorScheme == .dark)
+    return isNight ? SwiftUI.Color(red: 0x2A / 255, green: 0x14 / 255, blue: 0x24 / 255) : .white
+  }
+
+  /// The narrated sentence: a warm amber wash, as in Earmark.
+  static let sentenceHighlight = UIColor(red: 201 / 255, green: 138 / 255, blue: 60 / 255, alpha: 1)
+
+  /// Newsreader (SIL Open Font License), bundled with the app.
+  static let newsreaderFamily = ReadiumNavigator.FontFamily(rawValue: "Newsreader")
+
+  private static func fontURL(_ name: String) -> URL? {
+    Bundle.main.url(forResource: name, withExtension: "ttf")
+      ?? Bundle.main.url(forResource: name, withExtension: "ttf", subdirectory: "Fonts")
+  }
+
+  /// Makes Newsreader available to SwiftUI too (the reader's "Aa"), once per launch.
+  static let registerFonts: Void = {
+    for name in ["Newsreader", "Newsreader-Italic"] {
+      if let url = fontURL(name) {
+        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+      }
+    }
+  }()
+
+  static var fontFamilyDeclarations: [AnyHTMLFontFamilyDeclaration] {
+    guard let regular = fontURL("Newsreader").flatMap({ FileURL(url: $0) }) else { return [] }
+    var faces = [CSSFontFace(file: regular, style: .normal, weight: .variable(200...800))]
+    if let italic = fontURL("Newsreader-Italic").flatMap({ FileURL(url: $0) }) {
+      faces.append(CSSFontFace(file: italic, style: .italic, weight: .variable(200...800)))
+    }
+    return [
+      CSSFontFamilyDeclaration(fontFamily: newsreaderFamily, fontFaces: faces)
+        .eraseToAnyHTMLFontFamilyDeclaration()
+    ]
+  }
+}
+
+extension ReadiumNavigator.FontFamily {
+  static let newsreader = EarmarkStyle.newsreaderFamily
 }
