@@ -16,12 +16,8 @@ final class DownloadManager: NSObject, ObservableObject {
 
   nonisolated static let sessionIdentifier = "me.jgrenier.AudioBS.download"
 
-  nonisolated static let appGroupContainer: URL = {
-    guard let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
-      fatalError("App group container '\(appGroupIdentifier)' not configured")
-    }
-    return url
-  }()
+  /// Falls back to the app's own container when a sideloaded build has no app group.
+  nonisolated static let appGroupContainer: URL = AppGroup.containerURL
 
   nonisolated static func audiobookPath(serverID: String, bookID: String) -> String {
     "\(serverID)/audiobooks/\(bookID)"
