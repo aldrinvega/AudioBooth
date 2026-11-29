@@ -14,7 +14,14 @@ struct BookDetailsView: View {
   @State private var selectedTabIndex: Int = 0
   @State private var isDescriptionExpanded: Bool = false
   @State private var isShowingFullScreenCover = false
+  @State private var ebookGet: EbookGetRequest?
   @Namespace private var coverNamespace
+
+  /// "Find Ebook" / "Replace Ebook" from the More menu (Ebook Get, see GLOSSARY.md).
+  private struct EbookGetRequest: Identifiable {
+    let replace: Bool
+    var id: Bool { replace }
+  }
 
   private enum CoordinateSpaces {
     case scrollView
@@ -148,6 +155,20 @@ struct BookDetailsView: View {
 
           ereaderDevices
 
+          if EbookGet.shared.isConfigured && model.metadata.hasAudio {
+            Divider()
+
+            if model.metadata.isEbook {
+              Button(action: { ebookGet = EbookGetRequest(replace: true) }) {
+                Label("Replace Ebook", systemImage: "arrow.triangle.2.circlepath")
+              }
+            } else {
+              Button(action: { ebookGet = EbookGetRequest(replace: false) }) {
+                Label("Find Ebook", systemImage: "book.closed")
+              }
+            }
+          }
+
           if model.actions.contains(.writeNFCTag) {
             Divider()
 
@@ -164,6 +185,13 @@ struct BookDetailsView: View {
     .sheet(item: $collectionSelector) { mode in
       CollectionSelectorSheet(
         model: CollectionSelectorSheetModel(bookID: model.bookID, mode: mode)
+      )
+    }
+    .sheet(item: $ebookGet) { request in
+      EbookGetView(
+        prefill: EbookGet.searchText(title: model.title, author: model.authors.first?.name),
+        audiobook: .init(id: model.bookID, title: model.title),
+        replace: request.replace
       )
     }
     .sheet(

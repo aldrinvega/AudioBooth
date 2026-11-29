@@ -8,6 +8,8 @@ struct LibraryPage: View {
 
   @ObservedObject var model: Model
 
+  @State private var isGettingEbook = false
+
   var body: some View {
     if model.isRoot {
       content
@@ -60,7 +62,25 @@ struct LibraryPage: View {
     .sheet(item: $model.collectionSelector) { selector in
       CollectionSelectorSheet(model: selector)
     }
+    .sheet(isPresented: $isGettingEbook) {
+      EbookGetView()
+    }
     .toolbar {
+      if model.isRoot && !model.isSelecting && EbookGet.shared.isConfigured {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button {
+            isGettingEbook = true
+          } label: {
+            Label("Get Ebook", systemImage: "books.vertical")
+          }
+          .tint(.primary)
+        }
+
+        if #available(iOS 26.0, *) {
+          ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
+      }
+
       if model.isSelecting {
         ToolbarItem(placement: .topBarLeading) {
           Button {

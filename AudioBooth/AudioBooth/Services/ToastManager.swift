@@ -5,6 +5,7 @@ import UIKit
 public struct Toast {
   let message: String
   let type: ToastType
+  var action: (title: String, handler: () -> Void)?
 
   enum ToastType {
     case error
@@ -34,6 +35,13 @@ public struct Toast {
   public init<S: StringProtocol>(success message: S) {
     self.message = String(message)
     self.type = .success
+  }
+
+  /// A success toast with one button, e.g. "Open". It stays up longer so there is time to tap it.
+  init<S: StringProtocol>(success message: S, action: (title: String, handler: () -> Void)) {
+    self.message = String(message)
+    self.type = .success
+    self.action = action
   }
 
   public init(message: LocalizedStringResource) {
@@ -72,6 +80,7 @@ public struct Toast {
 
     let duration: TimeInterval =
       switch type {
+      case _ where action != nil: 8
       case .error: 5
       case .success: 3
       case .info: 2
@@ -184,6 +193,8 @@ struct ToastView: View {
 
       Spacer()
 
+      actionButton
+
       Button(action: onDismiss) {
         Image(systemName: "xmark")
           .foregroundColor(.secondary)
@@ -194,6 +205,21 @@ struct ToastView: View {
     .padding()
     .glassEffect()
     .padding(.horizontal)
+  }
+
+  @ViewBuilder
+  private var actionButton: some View {
+    if let action = toast.action {
+      Button {
+        action.handler()
+        onDismiss()
+      } label: {
+        Text(action.title)
+          .font(.body.weight(.semibold))
+          .frame(minHeight: 44)
+          .contentShape(.rect)
+      }
+    }
   }
 
   var markdown: AttributedString {
@@ -215,6 +241,9 @@ struct ToastView: View {
         .foregroundColor(.white)
 
       Spacer()
+
+      actionButton
+        .foregroundStyle(.white)
 
       Button(action: onDismiss) {
         Image(systemName: "xmark")

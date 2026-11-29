@@ -47,6 +47,16 @@ struct SettingsView: View {
           }
           .listRowBackground(theme.colors.background.card)
 
+          NavigationLink(value: "ebooks") {
+            PreferenceRow(
+              systemImage: "books.vertical",
+              tint: .brown,
+              title: "Ebooks",
+              subtitle: EbookGet.shared.isConfigured ? "Helper connected" : "Find and get ebooks"
+            )
+          }
+          .listRowBackground(theme.colors.background.card)
+
           NavigationLink(value: "storage") {
             PreferenceRow(
               systemImage: "cylinder",
@@ -145,6 +155,8 @@ struct SettingsView: View {
           PlayerPreferencesView()
         case "advanced":
           AdvancedPreferencesView()
+        case "ebooks":
+          EbookPreferencesView()
         case "storage":
           if let model = model.storagePreferences {
             StoragePreferencesView(model: model)
