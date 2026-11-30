@@ -169,6 +169,17 @@ struct LibraryPage: View {
             }
           }
 
+          // Also here, because narrow phones can push the toolbar button out of view.
+          if model.isRoot && !model.isSelecting && EbookGet.shared.isConfigured {
+            Divider()
+
+            Button {
+              isGettingEbook = true
+            } label: {
+              Label("Get Ebook", systemImage: "books.vertical")
+            }
+          }
+
           if model.isSelecting {
             Divider()
 
